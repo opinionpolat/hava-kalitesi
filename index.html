@@ -603,11 +603,23 @@ const markers = {};
 function initMap(){
   if (!window.L){ $("map").textContent = "Harita kütüphanesi yüklenemedi. İlçeleri yandaki düğmelerden seçebilirsiniz."; return; }
   map = L.map("map",{ scrollWheelZoom:false });
-  /* CARTO zemin haritası: dosyadan (file://) açıldığında da çalışır; OSM karoları bu durumda 403 verir. */
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{
-    subdomains:"abcd", maxZoom:19,
-    attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları &copy; <a href="https://carto.com/attributions">CARTO</a>'
-  }).addTo(map);
+  /* Zemin haritası: sitede OSM, dosyadan (file://) açılınca Esri (OSM orada 403 verir).
+     Ardışık karo hatalarında diğerine otomatik geçilir. İkisi de anahtarsızdır. */
+  const OSM = { url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+    opts:{ maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları' } };
+  const ESRI = { url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+    opts:{ maxZoom:19, attribution:'Harita: Esri, HERE, Garmin, OpenStreetMap katkıcıları' } };
+  const order = location.protocol.startsWith("http") ? [OSM, ESRI] : [ESRI, OSM];
+  let step = 0, tileErrors = 0, baseLayer = null;
+  const useBase = i => {
+    if (baseLayer) map.removeLayer(baseLayer);
+    tileErrors = 0;
+    baseLayer = L.tileLayer(order[i].url, order[i].opts).addTo(map);
+    baseLayer.on("tileerror", () => {
+      if (++tileErrors >= 4 && step < order.length - 1){ step++; useBase(step); }
+    });
+  };
+  useBase(0);
   map.fitBounds(DISTRICTS.map(d=>[d.lat,d.lon]), { padding:[45,45] });
   DISTRICTS.forEach(d => {
     const m = L.circleMarker([d.lat,d.lon],{ radius:17, fillOpacity:.85 }).addTo(map);
@@ -1002,3 +1014,4 @@ init();
 </script>
 </body>
 </html>
+
