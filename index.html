@@ -1,0 +1,996 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>İzmir Hava Kalitesi Uyarıcı</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#f1f5f9; --card:#fff; --text:#0f172a; --muted:#52627a; --line:#e2e8f0;
+    --accent:#0369a1; --soft:#f8fafc; --radius:16px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+  header{background:linear-gradient(120deg,#0c4a6e,#0369a1 60%,#0e7490);color:#fff;padding:22px 20px}
+  .wrap{max-width:1200px;margin:0 auto}
+  header h1{margin:0;font-size:1.5rem}
+  header p{margin:4px 0 0;opacity:.9;font-size:.92rem}
+  main{max-width:1200px;margin:0 auto;padding:16px;display:grid;gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 1px 3px rgba(15,23,42,.05);min-width:0}
+  h2{font-size:1.08rem;margin:0 0 12px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  button,select,input,.filebtn{font:inherit;font-size:.9rem;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:var(--text);padding:8px 13px}
+  button,.filebtn,select{cursor:pointer}
+  button:hover,.filebtn:hover{border-color:var(--accent)}
+  button:disabled{opacity:.55;cursor:wait}
+  button.primary,button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+  :focus-visible{outline:3px solid #38bdf8;outline-offset:2px}
+  .filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+  .filebtn:focus-within{outline:3px solid #38bdf8}
+  #status{margin-top:12px;font-size:.88rem;padding:9px 12px;border-radius:10px;background:#e0f2fe;color:#075985;white-space:pre-line}
+  #status.error{background:#fee2e2;color:#991b1b}
+  #status.warn{background:#fef3c7;color:#854d0e}
+  .grid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px}
+  @media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+  #map{height:470px;border-radius:12px;background:#dbeafe;z-index:0}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:.82rem;color:var(--muted)}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .chips button{padding:5px 11px;font-size:.84rem}
+  .badge{display:inline-block;padding:4px 12px;border-radius:999px;font-weight:700;font-size:.84rem}
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+  .stat{background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .stat small{display:block;color:var(--muted);font-size:.76rem}
+  .stat b{font-size:1.5rem}
+  .stat span{font-size:.76rem;color:var(--muted)}
+  .note{font-size:.8rem;color:var(--muted);margin:8px 0 0}
+  .profiles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+  #adviceBox{border-radius:14px;border:2px solid var(--line);padding:16px}
+  #adviceBox h3{margin:8px 0 6px;font-size:1.05rem}
+  #adviceBox ul{margin:6px 0;padding-left:20px}
+  details{margin-top:14px;border:1px dashed #cbd5e1;border-radius:12px;padding:10px 14px}
+  summary{cursor:pointer;font-weight:600;font-size:.92rem}
+  .keyrow{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+  .keyrow input{flex:1 1 200px;min-width:0}
+  #aiBox{margin-top:12px;border-radius:12px;background:#f5f3ff;border:1px solid #ddd6fe;padding:13px 15px;white-space:pre-wrap}
+  #aiBox[hidden]{display:none}
+  .chartbox{position:relative;height:330px}
+  .compare-cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+  .compare-cols>div{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--soft)}
+  .compare-cols h3{margin:0 0 6px;font-size:1rem}
+  .compare-cols p{margin:4px 0;font-size:.88rem}
+  .tablewrap{overflow:auto;max-height:420px;border:1px solid var(--line);border-radius:12px}
+  table{width:100%;border-collapse:collapse;font-size:.87rem}
+  th,td{padding:8px 11px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+  th{position:sticky;top:0;background:#f8fafc}
+  tr.sel td{background:#e0f2fe}
+  tbody tr[data-id]{cursor:pointer}
+  .leaflet-tooltip.dlabel{font-weight:600;text-align:center;line-height:1.25}
+  footer{max-width:1200px;margin:0 auto;padding:4px 20px 28px;font-size:.8rem;color:var(--muted)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>🌬️ İzmir Hava Kalitesi Uyarıcı</h1>
+    <p>PM2.5 ve PM10 takibi · Sabit eşiklerle risk seviyesi · Profilinize göre günlük öneri</p>
+  </div>
+</header>
+
+<main>
+  <section class="card" aria-label="Veri kaynağı">
+    <div class="toolbar">
+      <button id="btnLive">📡 Canlı veri (Open-Meteo)</button>
+      <button id="btnSample">📄 Örnek CSV</button>
+      <label class="filebtn">⬆️ CSV yükle<input type="file" id="csvFile" accept=".csv,text/csv"></label>
+      <button id="btnDownload">⬇️ Örnek CSV'yi indir</button>
+      <label>Kaynak:
+        <select id="source">
+          <option value="openmeteo">Open-Meteo (anahtarsız)</option>
+          <option value="google">Google Air Quality (anahtar gerekir)</option>
+        </select>
+      </label>
+      <input type="password" id="gKey" placeholder="Google API anahtarı" autocomplete="off" aria-label="Google API anahtarı" hidden>
+      <label id="basisWrap">Risk hesabı:
+        <select id="basis">
+          <option value="avg">Son 24 saatlik ortalama</option>
+          <option value="now">Güncel saatlik değer</option>
+        </select>
+      </label>
+    </div>
+    <div id="status" role="status" aria-live="polite">Hazırlanıyor…</div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>İlçe Haritası <small style="font-weight:400;color:var(--muted)">(renk: PM2.5 seviyesi)</small></h2>
+      <div id="map"></div>
+      <div class="legend" id="legend"></div>
+      <p class="note" id="mapNote"></p>
+    </section>
+    <section class="card">
+      <h2>Seçili İlçe</h2>
+      <div class="chips" id="chips"></div>
+      <div id="detail" aria-live="polite"></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>💡 Günlük Öneri Kartı</h2>
+    <div class="profiles" id="profiles" role="group" aria-label="Kullanıcı profili"></div>
+    <div id="adviceBox"></div>
+    <details>
+      <summary>🤖 İsteğe bağlı: Gemini ile canlı YZ yorumu</summary>
+      <p class="note">Anahtar girmezseniz yukarıdaki kural tabanlı öneri motoru çalışır. Anahtar girerseniz ilçe, profil, ölçüm değerleri ve risk seviyesi Google'a gönderilir. Anahtar bu uygulama tarafından kaydedilmez; sayfa kapanınca silinir. Herkese açık bir sayfaya anahtarınızı gömmeyin.</p>
+      <form class="keyrow" id="keyForm">
+        <input type="password" id="apiKey" placeholder="Gemini API anahtarı" autocomplete="off" aria-label="Gemini API anahtarı">
+        <select id="model" aria-label="Gemini modeli">
+          <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+          <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+        </select>
+        <button type="submit" class="primary">YZ yorumunu getir</button>
+        <button type="button" id="btnClearKey">Anahtarı temizle</button>
+      </form>
+    </details>
+    <div id="aiBox" aria-live="polite" hidden></div>
+    <p class="note">Bu öneriler genel bilgilendirme amaçlıdır, tıbbi tavsiye değildir. Nefes darlığı, göğüs ağrısı veya şiddetli hırıltıda vakit kaybetmeden 112'yi arayın.</p>
+  </section>
+
+  <section class="card">
+    <h2 id="chartTitle">📈 3 Günlük PM2.5 &amp; PM10 Tahmini</h2>
+    <div class="chartbox"><canvas id="forecastChart" role="img" aria-label="Seçili ilçenin PM2.5 ve PM10 grafiği"></canvas></div>
+    <p class="note" id="chartNote"></p>
+  </section>
+
+  <section class="card">
+    <h2>⚖️ İlçe Karşılaştırma</h2>
+    <div class="toolbar">
+      <select id="cmpA" aria-label="Birinci ilçe"></select>
+      <strong>ve</strong>
+      <select id="cmpB" aria-label="İkinci ilçe"></select>
+      <select id="cmpMetric" aria-label="Grafikte gösterilecek kirletici">
+        <option value="pm25">Grafik: PM2.5</option>
+        <option value="pm10">Grafik: PM10</option>
+      </select>
+    </div>
+    <div class="compare-cols"><div id="colA"></div><div id="colB"></div></div>
+    <p id="cmpSummary"></p>
+    <div class="chartbox"><canvas id="compareChart" role="img" aria-label="İki ilçenin karşılaştırma grafiği"></canvas></div>
+  </section>
+
+  <section class="card">
+    <h2>📋 İlçe Özeti</h2>
+    <div class="tablewrap"><table id="summaryTable"></table></div>
+    <h2 style="margin-top:20px" id="dataTitle">Veri Tablosu</h2>
+    <div class="tablewrap"><table id="dataTable"></table></div>
+    <p class="note" id="tableNote"></p>
+  </section>
+
+  <section class="card">
+    <h2>📏 Sabit Eşik Tablosu (µg/m³, 24 saatlik ortalama)</h2>
+    <div class="tablewrap"><table id="thresholdTable"></table></div>
+    <p class="note">Sınır sayıları WHO 2021 kılavuzundaki 24 saatlik değerlerdir: kılavuz değer (PM2.5: 15, PM10: 45), 3. ara hedef (37,5 / 75) ve 2. ara hedef (50 / 100). <b>Kategori adları (İyi, Orta vb.) bu uygulamaya aittir; WHO'nun resmî sınıflandırması değildir.</b> Ulusal mevzuatta PM10 günlük sınır değeri 50 µg/m³'tür (yılda en fazla 35 kez aşılabilir); PM2.5 için ulusal sınır değer tanımlı değildir. Saatlik değerlere bu eşiklerin uygulanması yalnızca yaklaşık bir göstergedir. Risk seviyesi her zaman bu tabloyla hesaplanır, yapay zekâ belirlemez.</p>
+  </section>
+</main>
+
+<footer>
+  Alternatif kaynak: <a href="https://developers.google.com/maps/documentation/air-quality" target="_blank" rel="noopener">Google Air Quality API</a> (Google Cloud'da etkinleştirilmeli, kullanım ücretlendirilebilir; anahtar yalnızca sayfa açıkken bellekte tutulur). Canlı veri: <a href="https://open-meteo.com/en/docs/air-quality-api" target="_blank" rel="noopener">Open-Meteo Air Quality API</a> (CAMS model verisi, CC BY 4.0). Değerler istasyon ölçümü değil model tahminidir; model çözünürlüğü nedeniyle yakın ilçeler aynı veya çok benzer değerler gösterebilir. Resmî ölçümler için Ulusal Hava Kalitesi İzleme Ağı'na bakın.
+</footer>
+
+<script>
+"use strict";
+
+/* ===================== SABİTLER ===================== */
+const DISTRICTS = [
+  { id:"bornova",   name:"Bornova",   lat:38.4697, lon:27.2211 },
+  { id:"konak",     name:"Konak",     lat:38.4189, lon:27.1287 },
+  { id:"karsiyaka", name:"Karşıyaka", lat:38.4596, lon:27.1150 },
+  { id:"buca",      name:"Buca",      lat:38.3860, lon:27.1750 },
+  { id:"cigli",     name:"Çiğli",     lat:38.4960, lon:27.0640 },
+  { id:"gaziemir",  name:"Gaziemir",  lat:38.3230, lon:27.1330 }
+];
+
+/* Üst sınırlar dahildir. Sıra önemlidir: iyiden kötüye. */
+const LEVELS = Object.freeze([
+  { key:"iyi",      label:"İyi",                      pm25:15,       pm10:45,       color:"#16a34a", ink:"#fff",    tint:"#f0fdf4" },
+  { key:"orta",     label:"Orta",                     pm25:37.5,     pm10:75,       color:"#facc15", ink:"#422006", tint:"#fefce8" },
+  { key:"hassas",   label:"Hassas Gruplar İçin Riskli", pm25:50,     pm10:100,      color:"#f97316", ink:"#1c0a00", tint:"#fff7ed" },
+  { key:"sagliksiz",label:"Sağlıksız",                pm25:Infinity, pm10:Infinity, color:"#dc2626", ink:"#fff",    tint:"#fef2f2" }
+]);
+const NATIONAL_PM10_DAILY = 50;
+const NO_DATA_COLOR = "#94a3b8";
+const MIN_HOURS = 18; /* 24 saatlik ortalama için en az %75 veri */
+
+const PROFILES = {
+  cocuk:  { label:"Çocuk",  icon:"🧒" },
+  yasli:  { label:"Yaşlı",  icon:"🧓" },
+  sporcu: { label:"Sporcu", icon:"🏃" }
+};
+
+/* Her profil için dizi sırası LEVELS ile aynıdır: [başlık, ...maddeler] */
+const ADVICE = {
+  cocuk: [
+    ["Dışarıda oyun için uygun bir gün","Park ve bahçe etkinlikleri normal şekilde yapılabilir.","Evi trafiğin az olduğu saatlerde havalandırın.","Astımı olan çocuğun ilaç planını her zamanki gibi sürdürün."],
+    ["Oyun serbest, belirtileri izleyin","Açık hava oyunu çoğu çocuk için sürdürülebilir.","Astım veya alerjisi olan çocuklarda öksürük ve hırıltıyı takip edin.","Yoğun caddeler yerine parkları tercih edin."],
+    ["Dışarıdaki yoğun oyunu kısaltın","Koşmalı oyunları azaltın, sık mola verin veya etkinliği içeri alın.","Astımlı çocuğun doktorunun verdiği ilaçlar yanında olsun; okula bilgi verin.","Kirliliğin yüksek olduğu saatlerde pencereleri kapalı tutun."],
+    ["Bugün etkinlikleri içeride yapın","Açık havada spor ve uzun süreli oyunu erteleyin.","Pencereleri kapalı tutun; varsa HEPA filtreli hava temizleyici kullanın.","Öksürük, hırıltı veya nefes darlığı olursa sağlık kuruluşuna başvurun."]
+  ],
+  yasli: [
+    ["Yürüyüş için uygun bir gün","Günlük yürüyüş ve açık hava işlerinizi yapabilirsiniz.","Evi trafiğin az olduğu saatlerde havalandırın.","Düzenli ilaçlarınızı aksatmayın."],
+    ["Dikkatli olarak günlük yaşama devam","Hafif yürüyüş genellikle sürdürülebilir.","Kalp veya akciğer hastalığınız varsa kendinizi dinleyin.","Ana yollardan uzak güzergâhları seçin."],
+    ["Dışarıda geçirilen süreyi azaltın","Uzun ve yorucu işleri başka güne bırakın.","Doktorunuzun önerdiği ilaçları yanınızda bulundurun.","Çarpıntı, öksürük veya nefes darlığında dinlenin ve doktorunuza danışın."],
+    ["Mümkünse evde kalın","Zorunlu değilse dışarı çıkışları erteleyin.","Pencereleri kapalı tutun; varsa HEPA filtreli hava temizleyici kullanın.","Çıkmanız gerekiyorsa süreyi kısa tutun; iyi oturan FFP2/N95 maske parçacık maruziyetini azaltabilir (sağlığınız uygunsa)."]
+  ],
+  sporcu: [
+    ["Antrenman için uygun koşullar","Planlanan açık hava antrenmanını yapabilirsiniz.","Yine de ana yol kenarlarından uzak parkurları seçin.","Sıvı tüketiminizi ihmal etmeyin."],
+    ["Antrenman yapılabilir, vücudunuzu dinleyin","Çok uzun ve yüksek tempolu seanslarda belirtileri izleyin.","Astımınız varsa ilaç planınıza uyun.","Trafikten uzak parkurları tercih edin."],
+    ["Yoğunluğu ve süreyi düşürün","İnterval ve uzun koşu yerine hafif tempo seçin veya salona geçin.","Öksürük, göğüste sıkışma ya da olağan dışı yorgunlukta antrenmanı bırakın.","Açık havaya çıkacaksanız daha temiz saatleri seçin."],
+    ["Açık hava antrenmanını erteleyin","Antrenmanı iyi filtrelenen kapalı alana taşıyın veya dinlenme günü yapın.","Ağır eforda daha fazla hava solunduğu için parçacık maruziyeti artar.","Nefes darlığı veya göğüs ağrısı olursa hemen tıbbi yardım alın."]
+  ]
+};
+
+/* Gösterim amaçlı KURGUSAL veri: gerçek ölçüm değildir. */
+const SAMPLE_CSV = `ilce,tarih,pm25,pm10
+Bornova,2026-01-12,22.4,41.0
+Bornova,2026-01-13,34.8,63.5
+Bornova,2026-01-14,41.2,78.3
+Konak,2026-01-12,18.9,38.2
+Konak,2026-01-13,27.5,52.1
+Konak,2026-01-14,33.0,61.7
+Karşıyaka,2026-01-12,11.3,26.4
+Karşıyaka,2026-01-13,14.1,31.8
+Karşıyaka,2026-01-14,12.7,29.5
+Buca,2026-01-12,31.6,57.9
+Buca,2026-01-13,48.3,88.6
+Buca,2026-01-14,62.5,112.4
+Çiğli,2026-01-12,16.2,44.7
+Çiğli,2026-01-13,24.9,69.2
+Çiğli,2026-01-14,29.4,82.5
+Gaziemir,2026-01-12,13.5,33.1
+Gaziemir,2026-01-13,19.8,42.6
+Gaziemir,2026-01-14,14.6,35.0
+`;
+
+/* ===================== DURUM ===================== */
+const state = {
+  mode:"live",           /* live | csv */
+  basis:"avg",
+  selected:"bornova",
+  profile:"cocuk",
+  live:null,             /* {id:{rows, current, nowTime}} */
+  liveFetched:null,
+  csv:null,              /* {id:rows} */
+  csvName:""
+};
+const $ = id => document.getElementById(id);
+const byId = id => DISTRICTS.find(d => d.id === id);
+
+/* ===================== YARDIMCILAR ===================== */
+function el(tag, text, cls){
+  const n = document.createElement(tag);
+  if (text !== undefined && text !== null) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+}
+const isNum = v => typeof v === "number" && Number.isFinite(v);
+const fmt = v => isNum(v) ? v.toLocaleString("tr-TR",{maximumFractionDigits:1}) : "–";
+const round1 = v => isNum(v) ? Math.round(v * 10) / 10 : null;
+function mean(values){
+  const v = values.filter(isNum);
+  return v.length ? round1(v.reduce((a,b)=>a+b,0) / v.length) : null;
+}
+function fmtTime(t){ /* "YYYY-MM-DD[THH:MM]" -> "GG.AA.YYYY SS:DD" */
+  if (!t) return "–";
+  const [d,h] = t.split("T");
+  const [y,m,g] = d.split("-");
+  return `${g}.${m}.${y}${h ? " " + h : ""}`;
+}
+const shortTime = t => { const [d,h] = t.split("T"); return `${d.slice(8)}.${d.slice(5,7)}${h ? " " + h : ""}`; };
+
+/* Risk: yalnızca sabit tablo. Gösterilen (1 ondalık) değerle hesaplanır. */
+function levelIndex(value, pollutant){
+  if (!isNum(value) || value < 0) return null;
+  return LEVELS.findIndex(l => round1(value) <= l[pollutant]);
+}
+function overallIndex(pm25, pm10){
+  const list = [levelIndex(pm25,"pm25"), levelIndex(pm10,"pm10")].filter(i => i !== null);
+  return list.length ? Math.max(...list) : null;
+}
+function badge(index){
+  const b = el("span", index === null ? "Veri yok" : LEVELS[index].label, "badge");
+  b.style.background = index === null ? "#e2e8f0" : LEVELS[index].color;
+  b.style.color = index === null ? "#334155" : LEVELS[index].ink;
+  return b;
+}
+function setStatus(message, type=""){
+  $("status").textContent = message;
+  $("status").className = type;
+}
+
+/* ===================== CANLI VERİ ===================== */
+async function fetchOpenMeteo(){
+  const params = new URLSearchParams({
+    latitude: DISTRICTS.map(d=>d.lat).join(","),
+    longitude: DISTRICTS.map(d=>d.lon).join(","),
+    current: "pm2_5,pm10",
+    hourly: "pm2_5,pm10",
+    past_days: "1",       /* son 24 saatlik ortalama için */
+    forecast_days: "3",   /* bugün + 2 gün */
+    timezone: "Europe/Istanbul"
+  });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  try{
+    const res = await fetch("https://air-quality-api.open-meteo.com/v1/air-quality?" + params, { signal:ctrl.signal });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    let json = await res.json();
+    if (!Array.isArray(json)) json = [json];
+    if (json.length !== DISTRICTS.length) throw new Error("Eksik yanıt");
+    const out = {};
+    json.forEach((item,i) => {
+      if (!item.hourly || !Array.isArray(item.hourly.time) || !item.current) throw new Error("Beklenmeyen yanıt biçimi");
+      out[DISTRICTS[i].id] = {
+        nowTime: item.current.time,
+        current: { pm25: round1(item.current.pm2_5), pm10: round1(item.current.pm10) },
+        rows: item.hourly.time.map((t,k) => ({ time:t, pm25:item.hourly.pm2_5[k], pm10:item.hourly.pm10[k] }))
+      };
+    });
+    return out;
+  } finally { clearTimeout(timer); }
+}
+
+/* ---- Google Air Quality API (anahtar gerekir, kullanım ücretlendirilebilir) ---- */
+const GOOGLE_AQ = "https://airquality.googleapis.com/v1/";
+async function gPost(path, key, body, signal){
+  const res = await fetch(GOOGLE_AQ + path + "?key=" + encodeURIComponent(key), {
+    method:"POST", signal, headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body)
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok){
+    const m = json.error && json.error.message ? ": " + json.error.message : "";
+    throw new Error(`Google HTTP ${res.status}${m}`);
+  }
+  return json;
+}
+function gPM(list){
+  const o = { pm25:null, pm10:null };
+  (list || []).forEach(p => {
+    const v = p.concentration && p.concentration.value;
+    if (!isNum(v)) return;
+    if (p.code === "pm25") o.pm25 = round1(v);
+    if (p.code === "pm10") o.pm10 = round1(v);
+  });
+  return o;
+}
+/* UTC ISO -> İzmir yerel "YYYY-AA-GGTSS:DD" (Türkiye sabit UTC+3) */
+const gLocal = iso => new Date(new Date(iso).getTime() + 3*3600*1000).toISOString().slice(0,16);
+
+async function fetchGoogle(){
+  const key = $("gKey").value.trim();
+  if (!key) throw new Error("Google API anahtarı girilmedi");
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 30000);
+  try{
+    const start = new Date(); start.setMinutes(0,0,0); start.setHours(start.getHours() + 1);
+    const end = new Date(start.getTime() + 71*3600*1000);
+    const extra = ["POLLUTANT_CONCENTRATION"], out = {};
+    await Promise.all(DISTRICTS.map(async d => {
+      const location = { latitude:d.lat, longitude:d.lon };
+      const [h, f] = await Promise.all([
+        gPost("history:lookup", key, { location, hours:24, pageSize:24, extraComputations:extra }, ctrl.signal),
+        gPost("forecast:lookup", key, { location, period:{ startTime:start.toISOString(), endTime:end.toISOString() }, pageSize:96, extraComputations:extra }, ctrl.signal)
+      ]);
+      const map = new Map();
+      (h.hoursInfo || []).forEach(x => { const t = gLocal(x.dateTime); map.set(t, { time:t, ...gPM(x.pollutants) }); });
+      const past = [...map.keys()].sort();
+      if (!past.length) throw new Error(`${d.name} için Google verisi boş döndü`);
+      const last = map.get(past[past.length-1]);
+      (f.hourlyForecasts || []).forEach(x => { const t = gLocal(x.dateTime); if (!map.has(t)) map.set(t, { time:t, ...gPM(x.pollutants) }); });
+      out[d.id] = {
+        nowTime:last.time, current:{ pm25:last.pm25, pm10:last.pm10 },
+        rows:[...map.values()].sort((a,b) => a.time.localeCompare(b.time))
+      };
+    }));
+    return out;
+  } finally { clearTimeout(timer); }
+}
+/* Önce kendi sunucunuzdaki /api/air (Vercel) denenir; yoksa tarayıcıdan doğrudan çekilir. */
+async function fetchLive(){
+  const src = $("source").value;
+  if (location.protocol.startsWith("http")){
+    try{
+      const res = await fetch("/api/air?source=" + src);
+      if (res.ok) return await res.json();
+      const j = await res.json().catch(() => ({}));
+      const canDirect = res.status === 404 || (src === "google" && $("gKey").value.trim());
+      if (!canDirect) throw new Error(j.error || `Sunucu hatası (HTTP ${res.status})`);
+    }catch(e){ if (!(e instanceof TypeError)) throw e; }
+  }
+  return src === "google" ? fetchGoogle() : fetchOpenMeteo();
+}
+const sourceName = () => $("source").value === "google" ? "Google Air Quality" : "Open-Meteo";
+
+async function loadLive(){
+  state.mode = "live";
+  $("btnLive").disabled = true;
+  setStatus("Open-Meteo'dan güncel veriler alınıyor…");
+  renderAll();
+  try{
+    state.live = await fetchLive();
+    state.liveFetched = new Date();
+    if (state.mode !== "live") return;
+    setStatus(`✅ Canlı veri yüklendi, ${sourceName()} (${state.liveFetched.toLocaleString("tr-TR")}). Veri saati: ${fmtTime(state.live[state.selected].nowTime)} (İzmir).`);
+  }catch(err){
+    if (state.mode !== "live") return;
+    const why = err.name === "AbortError" ? "istek zaman aşımına uğradı"
+      : err instanceof TypeError ? "sunucuya ulaşılamadı (internet bağlantısı, VPN veya reklam engelleyici, ya da anahtar kısıtı olabilir)"
+      : err.message;
+    const old = state.live ? ` Ekranda ${state.liveFetched.toLocaleString("tr-TR")} tarihli son başarılı veri var; güncel olmayabilir.` : " İnternet bağlantınızı kontrol edip tekrar deneyin veya CSV kullanın.";
+    setStatus(`⚠️ Canlı veri alınamadı: ${why}.${old}`, "error");
+  }finally{
+    $("btnLive").disabled = false;
+    renderAll();
+  }
+}
+
+/* ===================== CSV ===================== */
+function normalizeName(s){
+  return s.trim().toLocaleLowerCase("tr-TR")
+    .normalize("NFD").replace(/[̀-ͯ]/g,"")
+    .replace(/ı/g,"i");
+}
+
+/* Tırnaklı alanları destekleyen küçük CSV ayrıştırıcı */
+function splitCSV(text, sep){
+  const rows = []; let row = [], cell = "", quoted = false;
+  for (let i=0; i<text.length; i++){
+    const c = text[i];
+    if (quoted){
+      if (c === '"'){ if (text[i+1] === '"'){ cell += '"'; i++; } else quoted = false; }
+      else cell += c;
+    } else if (c === '"' && cell.trim() === ""){ quoted = true; cell = ""; }
+    else if (c === sep){ row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r"){
+      if (c === "\r" && text[i+1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else cell += c;
+  }
+  if (quoted) throw new Error("Kapatılmamış tırnak işareti var.");
+  if (cell !== "" || row.length){ row.push(cell); rows.push(row); }
+  return rows;
+}
+
+/* YYYY-AA-GG veya GG.AA.YYYY (isteğe bağlı SS:DD) */
+function parseDate(s){
+  s = s.trim();
+  let y,m,d,h,min, x;
+  if ((x = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2}):(\d{2})(?::\d{2})?)?$/))) [,y,m,d,h,min] = x;
+  else if ((x = s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})(?: (\d{1,2}):(\d{2})(?::\d{2})?)?$/))) [,d,m,y,h,min] = x;
+  else return null;
+  const check = new Date(Date.UTC(+y, m-1, +d));
+  if (check.getUTCFullYear() !== +y || check.getUTCMonth() !== m-1 || check.getUTCDate() !== +d) return null;
+  const p = v => String(v).padStart(2,"0");
+  let out = `${y}-${p(m)}-${p(d)}`;
+  if (h !== undefined){ if (+h > 23 || +min > 59) return null; out += `T${p(h)}:${min}`; }
+  return out;
+}
+
+function parseValue(s, sep){
+  s = (s ?? "").trim();
+  if (s === "") return null;
+  if (sep === ";") s = s.replace(",", ".");
+  return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+}
+
+function parseCSV(text){
+  text = text.replace(/^﻿/,"");
+  const first = text.split(/\r?\n/).find(l => l.trim()) || "";
+  const sep = first.includes(";") ? ";" : ",";
+  const table = splitCSV(text, sep).filter(r => r.some(c => c.trim() !== ""));
+  if (table.length < 2) throw new Error("Dosyada başlık ve en az bir veri satırı olmalı.");
+  if (table.length > 20001) throw new Error("En fazla 20.000 veri satırı desteklenir.");
+  const header = table[0].map(h => normalizeName(h).replace(/[._\s]/g,""));
+  const col = name => header.indexOf(name);
+  const idx = { ilce:col("ilce"), tarih:col("tarih"), pm25:col("pm25"), pm10:col("pm10") };
+  const missing = Object.keys(idx).filter(k => idx[k] < 0);
+  if (missing.length) throw new Error("Eksik sütun: " + missing.join(", ") + ". Beklenen başlık: ilce,tarih,pm25,pm10");
+
+  const lookup = new Map(DISTRICTS.map(d => [normalizeName(d.name), d.id]));
+  const data = {}, errors = [], seen = new Set(); let count = 0;
+  table.slice(1).forEach((r,i) => {
+    const no = i + 2;
+    const id = lookup.get(normalizeName(r[idx.ilce] || ""));
+    const time = parseDate(r[idx.tarih] || "");
+    const pm25 = parseValue(r[idx.pm25], sep), pm10 = parseValue(r[idx.pm10], sep);
+    let problem = "";
+    if (r.length !== header.length) problem = "sütun sayısı hatalı";
+    else if (!id) problem = "desteklenmeyen ilçe";
+    else if (!time) problem = "geçersiz tarih";
+    else if (Number.isNaN(pm25) || Number.isNaN(pm10)) problem = "geçersiz veya negatif sayı";
+    else if (pm25 === null && pm10 === null) problem = "PM değeri yok";
+    else if (seen.has(id + "|" + time)) problem = "yinelenen ilçe ve tarih";
+    if (problem){ errors.push(`${no}. kayıt: ${problem}`); return; }
+    seen.add(id + "|" + time);
+    (data[id] ||= []).push({ time, pm25, pm10 });
+    count++;
+  });
+  if (!count) throw new Error("Geçerli veri satırı bulunamadı.\n" + errors.slice(0,5).join("\n"));
+  Object.values(data).forEach(rows => rows.sort((a,b) => a.time.localeCompare(b.time)));
+  return { data, errors, count };
+}
+
+function useCSV(text, name){
+  const result = parseCSV(text); /* hata olursa mevcut veri korunur */
+  state.mode = "csv"; state.csv = result.data; state.csvName = name;
+  if (!state.csv[state.selected]) state.selected = Object.keys(state.csv)[0];
+  $("btnLive").disabled = false;
+  let msg = `✅ ${name}: ${result.count} satır yüklendi, ${Object.keys(result.data).length}/6 ilçe. Risk, her ilçenin dosyadaki en son gününün ortalamasıyla hesaplanır.`;
+  if (result.errors.length) msg += `\n⚠️ ${result.errors.length} satır atlandı:\n` + result.errors.slice(0,5).join("\n") + (result.errors.length > 5 ? "\n…" : "");
+  setStatus(msg, result.errors.length ? "warn" : "");
+  renderAll();
+}
+
+async function readFileText(file){
+  const buf = await file.arrayBuffer();
+  try { return new TextDecoder("utf-8",{fatal:true}).decode(buf); }
+  catch { return new TextDecoder("windows-1254").decode(buf); } /* Excel Türkçe kodlaması */
+}
+
+/* ===================== ANLIK GÖRÜNÜM ===================== */
+function dailyMeans(rows){
+  const days = new Map();
+  rows.forEach(r => {
+    const day = r.time.slice(0,10);
+    if (!days.has(day)) days.set(day, []);
+    days.get(day).push(r);
+  });
+  return [...days].map(([day,list]) => ({
+    day, count:list.length,
+    pm25: mean(list.map(r=>r.pm25)),
+    pm10: mean(list.map(r=>r.pm10))
+  }));
+}
+
+/* Bir ilçenin tüm ekranlarda kullanılan ortak özeti */
+function snapshot(id){
+  if (state.mode === "csv"){
+    const rows = state.csv && state.csv[id];
+    if (!rows) return null;
+    const days = dailyMeans(rows), last = days[days.length-1];
+    return finish({
+      pm25:last.pm25, pm10:last.pm10, rows, days,
+      basisText:`CSV · ${fmtTime(last.day)} günü (${last.count} kayıt ortalaması)`,
+      avg:null, now:null
+    });
+  }
+  const d = state.live && state.live[id];
+  if (!d) return null;
+  let n = -1;
+  d.rows.forEach((r,i) => { if (r.time <= d.nowTime) n = i; });
+  if (n < 0) return null;
+  const window24 = d.rows.slice(Math.max(0,n-23), n+1);
+  const avgOf = key => window24.filter(r => isNum(r[key])).length >= MIN_HOURS ? mean(window24.map(r=>r[key])) : null;
+  const avg = { pm25:avgOf("pm25"), pm10:avgOf("pm10") };
+  const chosen = state.basis === "avg" ? avg : d.current;
+  const today = d.nowTime.slice(0,10);
+  const rows = d.rows.filter(r => r.time.slice(0,10) >= today);
+  return finish({
+    pm25:chosen.pm25, pm10:chosen.pm10, avg, now:d.current, nowTime:d.nowTime,
+    rows, days:dailyMeans(rows),
+    basisText: state.basis === "avg" ? "Son 24 saatlik ortalama (model)" : `Güncel saatlik değer, ${fmtTime(d.nowTime)} (yaklaşık gösterge)`
+  });
+}
+function finish(s){
+  s.i25 = levelIndex(s.pm25,"pm25");
+  s.i10 = levelIndex(s.pm10,"pm10");
+  s.overall = overallIndex(s.pm25, s.pm10);
+  return s;
+}
+
+/* ===================== HARİTA ===================== */
+let map = null;
+const markers = {};
+function initMap(){
+  if (!window.L){ $("map").textContent = "Harita kütüphanesi yüklenemedi. İlçeleri yandaki düğmelerden seçebilirsiniz."; return; }
+  map = L.map("map",{ scrollWheelZoom:false });
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
+    maxZoom:18, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları'
+  }).addTo(map);
+  map.fitBounds(DISTRICTS.map(d=>[d.lat,d.lon]), { padding:[45,45] });
+  DISTRICTS.forEach(d => {
+    const m = L.circleMarker([d.lat,d.lon],{ radius:17, fillOpacity:.85 }).addTo(map);
+    m.bindTooltip("", { permanent:true, direction:"bottom", offset:[0,14], className:"dlabel", interactive:true });
+    m.on("click", () => selectDistrict(d.id));
+    m.getTooltip().on("click", () => selectDistrict(d.id));
+    markers[d.id] = m;
+  });
+  if (location.protocol === "file:") $("mapNote").textContent = "Harita zemini görünmezse dosyayı yerel sunucuyla açın: python -m http.server → http://localhost:8000";
+}
+function renderMap(){
+  if (!map) return;
+  DISTRICTS.forEach(d => {
+    const s = snapshot(d.id), i = s ? s.i25 : null, selected = d.id === state.selected;
+    const m = markers[d.id];
+    m.setStyle({ fillColor: i === null ? NO_DATA_COLOR : LEVELS[i].color, color: selected ? "#0f172a" : "#fff", weight: selected ? 5 : 2 });
+    m.setRadius(selected ? 21 : 17);
+    const box = el("div");
+    box.append(el("div", d.name), el("small", i === null ? "Veri yok" : `PM2.5: ${fmt(s.pm25)}`));
+    m.setTooltipContent(box);
+    if (selected) m.bringToFront();
+  });
+}
+
+/* ===================== SEÇİLİ İLÇE ===================== */
+function statBox(title, value, sub){
+  const box = el("div",null,"stat");
+  box.append(el("small",title), el("b",fmt(value)), el("span"," µg/m³"));
+  if (sub){ const x = el("small"); x.append(sub); box.append(x); }
+  return box;
+}
+function renderDetail(){
+  [...$("chips").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.id === state.selected));
+  const box = $("detail"); box.replaceChildren();
+  const d = byId(state.selected), s = snapshot(state.selected);
+  box.append(el("h3", d.name));
+  if (!s){ box.append(el("p", state.mode === "csv" ? "CSV dosyasında bu ilçe için veri yok." : "Henüz canlı veri yok.")); return; }
+  const line = el("div"); line.append("Genel risk: ", badge(s.overall)); box.append(line);
+  box.append(el("p", s.basisText, "note"));
+  const stats = el("div",null,"stats");
+  const sub = i => i === null ? "Veri yok" : LEVELS[i].label;
+  stats.append(statBox("PM2.5", s.pm25, sub(s.i25)), statBox("PM10", s.pm10, sub(s.i10)));
+  box.append(stats);
+  if (s.now){
+    box.append(el("p", `Güncel saat: PM2.5 ${fmt(s.now.pm25)} · PM10 ${fmt(s.now.pm10)}`, "note"));
+    box.append(el("p", `Son 24 saat ort.: PM2.5 ${fmt(s.avg.pm25)} · PM10 ${fmt(s.avg.pm10)}`, "note"));
+  }
+  let national;
+  if (s.now && state.basis === "now") national = "Ulusal PM10 sınırı günlüktür; karşılaştırma için 24 saatlik ortalamayı seçin.";
+  else if (!isNum(s.pm10)) national = "Ulusal PM10 karşılaştırması için veri yok.";
+  else national = `Ulusal günlük PM10 sınırı (${NATIONAL_PM10_DAILY} µg/m³): ${s.pm10 > NATIONAL_PM10_DAILY ? "⚠️ üzerinde" : "✅ aşılmıyor"}`;
+  box.append(el("p", national, "note"));
+  box.append(el("p", "Genel risk, PM2.5 ve PM10 seviyelerinin kötü olanıdır. Harita rengi yalnızca PM2.5'i gösterir.", "note"));
+}
+
+/* ===================== ÖNERİ MOTORU ===================== */
+/* 06:00–22:00 arasında, şimdiden sonraki en temiz ardışık 2 saat */
+function bestWindow(s){
+  if (state.mode !== "live" || !s.nowTime) return null;
+  const rows = s.rows.filter(r => r.time > s.nowTime);
+  for (const day of [...new Set(rows.map(r => r.time.slice(0,10)))]){
+    let best = null;
+    const list = rows.filter(r => r.time.startsWith(day));
+    for (let i=0; i<list.length-1; i++){
+      const a = list[i], b = list[i+1], h = +a.time.slice(11,13);
+      if (h < 6 || h > 20 || +b.time.slice(11,13) !== h+1) continue;
+      if (![a.pm25,a.pm10,b.pm25,b.pm10].every(isNum)) continue;
+      const pm25 = mean([a.pm25,b.pm25]), pm10 = mean([a.pm10,b.pm10]);
+      const level = overallIndex(pm25,pm10);
+      if (!best || level < best.level || (level === best.level && pm25 < best.pm25)) best = { day, h, pm25, pm10, level };
+    }
+    if (best) return best;
+  }
+  return null;
+}
+
+function buildInsights(s){
+  const notes = [];
+  if (s.now && isNum(s.now.pm25)){
+    const nowIdx = overallIndex(s.now.pm25, s.now.pm10);
+    if (state.basis === "avg" && nowIdx > s.overall) notes.push(`⚠️ Güncel saatlik değerler 24 saatlik ortalamadan daha kötü bir seviyede (${LEVELS[nowIdx].label}). Şu an için daha temkinli davranın.`);
+  }
+  if (s.i10 !== null && (s.i25 === null || s.i10 > s.i25)) notes.push("Genel seviyeyi PM10 (daha iri parçacıklar) belirliyor. Toz kaynaklarından uzak durun.");
+  if (state.mode === "live" && s.days.length > 1){
+    const future = s.days.slice(1).map(d => ({ ...d, level:overallIndex(d.pm25,d.pm10) })).filter(d => d.level !== null);
+    if (future.length) notes.push("Tahmin (günlük ortalama): " + future.map(d => `${shortTime(d.day)} ${LEVELS[d.level].label}`).join(" · "));
+    const w = bestWindow(s);
+    if (w){
+      const when = `${shortTime(w.day)} ${String(w.h).padStart(2,"0")}:00–${String(w.h+2).padStart(2,"0")}:00`;
+      notes.push(`🕒 Gün içinde en temiz görünen 2 saat: ${when} (PM2.5 ≈ ${fmt(w.pm25)}, saatlik tahmine göre ${LEVELS[w.level].label}).` + (w.level >= 2 ? " Bu aralık da riskli; dışarı için uygun sayılmamalı." : ""));
+    }
+  }
+  return notes;
+}
+
+function renderAdvice(){
+  const box = $("adviceBox"); box.replaceChildren();
+  const s = snapshot(state.selected), p = PROFILES[state.profile];
+  [...$("profiles").children].forEach(b => b.setAttribute("aria-pressed", b.dataset.id === state.profile));
+  if (!s || s.overall === null){
+    box.style.borderColor = ""; box.style.background = "";
+    box.append(el("p","Öneri üretmek için seçili ilçeye ait veri gerekiyor."));
+    return;
+  }
+  const level = LEVELS[s.overall], [title, ...items] = ADVICE[state.profile][s.overall];
+  box.style.borderColor = level.color; box.style.background = level.tint;
+  const head = el("div"); head.append(`${p.icon} ${p.label} · ${byId(state.selected).name} `, badge(s.overall));
+  const ul = el("ul"); items.forEach(t => ul.append(el("li",t)));
+  box.append(head, el("h3",title), ul);
+  if (s.i25 === null || s.i10 === null) box.append(el("p","⚠️ Kirleticilerden biri için veri yok; seviye yalnızca mevcut değere göre hesaplandı."));
+  buildInsights(s).forEach(n => box.append(el("p",n)));
+  box.append(el("p", state.mode === "csv"
+    ? `Dayanak: ${s.basisText}. Bu kart dosyadaki tarihi yansıtır, bugünkü hava olmayabilir.`
+    : `Dayanak: ${s.basisText}.`, "note"));
+}
+
+/* ===================== GEMINI ===================== */
+let aiAbort = null, aiTimer = null, aiShownFor = "";
+const aiCache = new Map();
+
+function aiPayload(){
+  const s = snapshot(state.selected);
+  if (!s || s.overall === null) return null;
+  const source = state.mode === "csv" ? "Kullanıcının CSV verisi veya örnek veri (bugüne ait olmayabilir)" : "Open-Meteo model verisi";
+  const prompt = [
+    "Türkçe, sade ve sakin bir dille hava kalitesi yorumu yaz.",
+    `İlçe: ${byId(state.selected).name} (İzmir). Profil: ${PROFILES[state.profile].label}.`,
+    `Kaynak: ${source}. Dayanak: ${s.basisText}.`,
+    `PM2.5: ${fmt(s.pm25)} µg/m³. PM10: ${fmt(s.pm10)} µg/m³.`,
+    `Sabit eşik tablosuyla hesaplanan risk seviyesi: ${LEVELS[s.overall].label}.`,
+    `Uygulamanın temel önerileri: ${ADVICE[state.profile][s.overall].join(" | ")}`,
+    ...buildInsights(s),
+    "Kurallar: Risk seviyesini değiştirme veya yeniden tahmin etme. Verilmeyen veri uydurma. Tanı koyma, ilaç veya doz önerme. En fazla 120 kelime, düz metin, markdown kullanma."
+  ].join("\n");
+  return { prompt, key:$("model").value + "\n" + prompt };
+}
+
+async function runAI(){
+  clearTimeout(aiTimer);
+  if (aiAbort) aiAbort.abort();
+  const apiKey = $("apiKey").value.trim(), box = $("aiBox"), payload = aiPayload();
+  if (!apiKey || !payload){ box.hidden = true; aiShownFor = ""; return; }
+  box.hidden = false; aiShownFor = payload.key;
+  if (aiCache.has(payload.key)){ box.textContent = aiCache.get(payload.key); return; }
+  box.textContent = "🤖 Gemini yorumu hazırlanıyor…";
+  const ctrl = aiAbort = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; ctrl.abort(); }, 30000);
+  try{
+    const model = $("model").value;
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+      method:"POST", signal:ctrl.signal,
+      headers:{ "Content-Type":"application/json", "x-goog-api-key":apiKey },
+      body:JSON.stringify({ contents:[{ role:"user", parts:[{ text:payload.prompt }] }] })
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok){
+      const hints = { 400:"İstek veya anahtar geçersiz.", 401:"Anahtar geçersiz.", 403:"Anahtarın bu işlem için yetkisi yok.", 404:"Model bulunamadı; diğer modeli seçin.", 429:"Kota veya hız sınırı aşıldı; biraz sonra deneyin." };
+      throw new Error(hints[res.status] || `Servis hatası (HTTP ${res.status}).`);
+    }
+    const text = (json.candidates?.[0]?.content?.parts || []).filter(x => !x.thought).map(x => x.text || "").join("").trim();
+    if (!text) throw new Error("Model boş yanıt döndürdü.");
+    const output = `🤖 Gemini yorumu (yapay zekâ üretimi, hata içerebilir)\n\n${text}`;
+    aiCache.set(payload.key, output);
+    if (ctrl === aiAbort) box.textContent = output;
+  }catch(err){
+    if (ctrl !== aiAbort || (err.name === "AbortError" && !timedOut)) return;
+    aiShownFor = "";
+    box.textContent = `⚠️ YZ yorumu alınamadı: ${timedOut ? "zaman aşımı." : err.message}\nYukarıdaki kural tabanlı öneri geçerlidir.`;
+  }finally{ clearTimeout(timeout); }
+}
+
+/* Anahtar gönderildikten sonra seçim değişirse yorum kendiliğinden yenilenir */
+let aiEnabled = false;
+function scheduleAI(){
+  if (!aiEnabled) return;
+  const payload = aiPayload();
+  if (payload && payload.key === aiShownFor) return;
+  clearTimeout(aiTimer);
+  if (aiAbort){ aiAbort.abort(); aiAbort = null; }
+  aiShownFor = "";
+  $("aiBox").hidden = !payload;
+  $("aiBox").textContent = "🤖 Seçim değişti, yorum yenileniyor…";
+  aiTimer = setTimeout(runAI, 900);
+}
+
+/* ===================== GRAFİKLER ===================== */
+const charts = {};
+function drawChart(key, canvasId, labels, datasets, nowIndex){
+  if (!window.Chart){ $(canvasId).parentElement.textContent = "Grafik kütüphanesi yüklenemedi."; return; }
+  if (charts[key]) charts[key].destroy();
+  const nowLine = {
+    id:"nowLine",
+    afterDatasetsDraw(chart){
+      if (nowIndex === null || nowIndex < 0) return;
+      const x = chart.scales.x.getPixelForValue(nowIndex), a = chart.chartArea, c = chart.ctx;
+      c.save(); c.strokeStyle = "#0f172a"; c.setLineDash([3,3]);
+      c.beginPath(); c.moveTo(x,a.top); c.lineTo(x,a.bottom); c.stroke();
+      c.fillStyle = "#0f172a"; c.font = "11px system-ui"; c.fillText("Şimdi", x+4, a.top+11); c.restore();
+    }
+  };
+  charts[key] = new Chart($(canvasId),{
+    type:"line",
+    data:{ labels, datasets: datasets.map(d => ({ borderWidth:2, tension:.25, pointRadius: labels.length > 20 ? 0 : 4, pointHoverRadius:5, backgroundColor:d.borderColor, ...d })) },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:false,
+      interaction:{ mode:"index", intersect:false },
+      plugins:{ legend:{ position:"bottom" } },
+      scales:{ y:{ beginAtZero:true, title:{ display:true, text:"µg/m³" } }, x:{ ticks:{ maxTicksLimit:10, maxRotation:0 } } }
+    },
+    plugins:[nowLine]
+  });
+}
+function clearChart(key){ if (charts[key]){ charts[key].destroy(); delete charts[key]; } }
+
+function renderForecast(){
+  const s = snapshot(state.selected), name = byId(state.selected).name;
+  $("chartTitle").textContent = state.mode === "live" ? `📈 ${name}: 3 Günlük PM2.5 & PM10 Tahmini` : `📈 ${name}: CSV Zaman Serisi`;
+  if (!s){ clearChart("main"); $("chartNote").textContent = "Gösterilecek veri yok."; return; }
+  const labels = s.rows.map(r => shortTime(r.time));
+  let nowIndex = null;
+  if (state.mode === "live") nowIndex = s.rows.findIndex(r => r.time.slice(0,13) === s.nowTime.slice(0,13));
+  const flat = v => labels.map(() => v);
+  drawChart("main","forecastChart",labels,[
+    { label:"PM2.5", data:s.rows.map(r=>r.pm25), borderColor:"#2563eb" },
+    { label:"PM10", data:s.rows.map(r=>r.pm10), borderColor:"#9333ea" },
+    { label:"PM2.5 WHO kılavuzu (15, 24 s)", data:flat(15), borderColor:"#60a5fa", borderDash:[6,5], pointRadius:0, borderWidth:1.5 },
+    { label:"PM10 WHO kılavuzu (45, 24 s)", data:flat(45), borderColor:"#c084fc", borderDash:[6,5], pointRadius:0, borderWidth:1.5 }
+  ], nowIndex);
+  $("chartNote").textContent = state.mode === "live"
+    ? "Bugün ve sonraki iki günün saatlik verisi. Kesikli yatay çizgiler 24 saatlik ortalama içindir."
+    : "Yüklenen CSV'deki kayıtlar gösteriliyor; bu bir tahmin değildir.";
+}
+
+/* ===================== KARŞILAŞTIRMA ===================== */
+function renderCompare(){
+  const ids = [$("cmpA").value, $("cmpB").value], snaps = ids.map(snapshot);
+  ["colA","colB"].forEach((target,i) => {
+    const box = $(target), s = snaps[i]; box.replaceChildren(el("h3", byId(ids[i]).name));
+    if (!s){ box.append(el("p","Veri yok")); return; }
+    box.append(badge(s.overall), el("p",`PM2.5: ${fmt(s.pm25)} µg/m³`), el("p",`PM10: ${fmt(s.pm10)} µg/m³`), el("p",s.basisText,"note"));
+    s.days.slice(state.mode === "csv" ? -3 : 0, state.mode === "csv" ? undefined : 3).forEach(d =>
+      box.append(el("p",`${shortTime(d.day)} ort.: PM2.5 ${fmt(d.pm25)} · PM10 ${fmt(d.pm10)}`)));
+  });
+  const [a,b] = snaps;
+  const names = ids.map(id => byId(id).name);
+  let summary = "Karşılaştırma için iki ilçede de veri olmalı.";
+  if (ids[0] === ids[1]) summary = "Karşılaştırmak için iki farklı ilçe seçin.";
+  else if (a && b){
+    if (state.mode === "csv" && a.days.at(-1).day !== b.days.at(-1).day) summary = "⚠️ İki ilçenin son kayıt tarihleri farklı; doğrudan karşılaştırma yanıltıcı olabilir.";
+    else summary = ["pm25","pm10"].map(k => {
+      const label = k === "pm25" ? "PM2.5" : "PM10";
+      if (!isNum(a[k]) || !isNum(b[k])) return `${label}: veri eksik.`;
+      const diff = round1(Math.abs(a[k]-b[k]));
+      return diff === 0 ? `${label}: iki ilçe eşit.` : `${label}: ${names[a[k] < b[k] ? 0 : 1]} ${fmt(diff)} µg/m³ daha düşük.`;
+    }).join(" ");
+  }
+  $("cmpSummary").textContent = summary;
+  const times = [...new Set(snaps.flatMap(s => s ? s.rows.map(r=>r.time) : []))].sort();
+  if (!times.length){ clearChart("cmp"); return; }
+  const metric = $("cmpMetric").value;
+  const series = s => { const m = new Map(s ? s.rows.map(r=>[r.time,r[metric]]) : []); return times.map(t => m.get(t) ?? null); };
+  drawChart("cmp","compareChart", times.map(shortTime), [
+    { label:names[0], data:series(a), borderColor:"#0369a1", spanGaps:state.mode === "csv" },
+    { label:names[1], data:series(b), borderColor:"#be185d", borderDash:[7,3], spanGaps:state.mode === "csv" }
+  ], null);
+}
+
+/* ===================== TABLOLAR ===================== */
+function fillTable(table, head, rows){
+  table.replaceChildren();
+  const thead = el("thead"), tr = el("tr"); head.forEach(h => tr.append(el("th",h))); thead.append(tr);
+  const body = el("tbody");
+  rows.forEach(r => {
+    const line = el("tr");
+    if (r.id){
+      line.dataset.id = r.id;
+      if (r.id === state.selected) line.className = "sel";
+      line.onclick = () => selectDistrict(r.id);
+    }
+    r.cells.forEach(c => { const td = el("td"); td.append(c); line.append(td); });
+    body.append(line);
+  });
+  table.append(thead, body);
+}
+function renderTables(){
+  fillTable($("summaryTable"), ["İlçe","PM2.5","PM2.5 seviyesi","PM10","Genel risk"], DISTRICTS.map(d => {
+    const s = snapshot(d.id);
+    return { id:d.id, cells:[d.name, fmt(s?.pm25), badge(s ? s.i25 : null), fmt(s?.pm10), badge(s ? s.overall : null)] };
+  }));
+  if (state.mode === "csv"){
+    const all = DISTRICTS.flatMap(d => (state.csv[d.id] || []).map(r => ({ ...r, id:d.id, name:d.name })));
+    all.sort((a,b) => (a.id === state.selected ? 0 : 1) - (b.id === state.selected ? 0 : 1));
+    $("dataTitle").textContent = `CSV Verileri: ${state.csvName}`;
+    fillTable($("dataTable"), ["İlçe","Tarih","PM2.5","PM10","Kayıt değerine göre seviye"], all.slice(0,500).map(r =>
+      ({ id:r.id, cells:[r.name, fmtTime(r.time), fmt(r.pm25), fmt(r.pm10), badge(overallIndex(r.pm25,r.pm10))] })));
+    $("tableNote").textContent = `Seçili ilçe üstte gösterilir. ${all.length} kayıttan ${Math.min(all.length,500)} tanesi listeleniyor.`;
+  } else {
+    const s = snapshot(state.selected);
+    $("dataTitle").textContent = `${byId(state.selected).name}: Saatlik Veri (3 gün)`;
+    fillTable($("dataTable"), ["Tarih / saat","PM2.5","PM10","Saatlik gösterge"], (s ? s.rows : []).map(r =>
+      ({ cells:[fmtTime(r.time), fmt(r.pm25), fmt(r.pm10), badge(overallIndex(r.pm25,r.pm10))] })));
+    $("tableNote").textContent = "Saatlik gösterge, 24 saatlik eşiklerin saatlik değere uygulanmış yaklaşık halidir.";
+  }
+}
+function renderThresholds(){
+  const range = (i,k) => {
+    const low = i ? LEVELS[i-1][k].toLocaleString("tr-TR") : null;
+    if (i === 0) return `0 – ${LEVELS[0][k].toLocaleString("tr-TR")}`;
+    return LEVELS[i][k] === Infinity ? `> ${low}` : `> ${low} – ${LEVELS[i][k].toLocaleString("tr-TR")}`;
+  };
+  fillTable($("thresholdTable"), ["Seviye","PM2.5","PM10"], LEVELS.map((l,i) => ({ cells:[badge(i), range(i,"pm25"), range(i,"pm10")] })));
+}
+
+/* ===================== ÇİZİM VE OLAYLAR ===================== */
+function renderAll(){
+  $("btnLive").setAttribute("aria-pressed", state.mode === "live");
+  $("basisWrap").hidden = state.mode !== "live";
+  renderMap(); renderDetail(); renderAdvice(); renderForecast(); renderCompare(); renderTables();
+  scheduleAI();
+}
+function selectDistrict(id){
+  state.selected = id;
+  renderAll();
+}
+
+function init(){
+  DISTRICTS.forEach(d => {
+    const b = el("button", d.name); b.dataset.id = d.id; b.onclick = () => selectDistrict(d.id);
+    $("chips").append(b);
+    $("cmpA").add(new Option(d.name,d.id));
+    $("cmpB").add(new Option(d.name,d.id));
+  });
+  $("cmpA").value = "bornova"; $("cmpB").value = "karsiyaka";
+  Object.entries(PROFILES).forEach(([id,p]) => {
+    const b = el("button", `${p.icon} ${p.label}`); b.dataset.id = id;
+    b.onclick = () => { state.profile = id; renderAdvice(); scheduleAI(); };
+    $("profiles").append(b);
+  });
+  LEVELS.forEach(l => {
+    const item = el("span"), dot = el("i",null,"dot"); dot.style.background = l.color;
+    item.append(dot, l.label); $("legend").append(item);
+  });
+  const none = el("span"), noneDot = el("i",null,"dot"); noneDot.style.background = NO_DATA_COLOR;
+  none.append(noneDot,"Veri yok"); $("legend").append(none);
+
+  $("btnLive").onclick = loadLive;
+  $("btnSample").onclick = () => useCSV(SAMPLE_CSV, "Örnek veri (KURGUSAL, gerçek ölçüm değil)");
+  $("btnDownload").onclick = () => {
+    const url = URL.createObjectURL(new Blob(["﻿" + SAMPLE_CSV],{ type:"text/csv;charset=utf-8" }));
+    const a = el("a"); a.href = url; a.download = "ornek_kurgusal_hava_kalitesi.csv";
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  $("csvFile").onchange = async e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try{
+      if (file.size > 2 * 1024 * 1024) throw new Error("Dosya 2 MB'tan büyük olamaz.");
+      useCSV(await readFileText(file), file.name);
+    }catch(err){ setStatus(`⚠️ CSV yüklenemedi: ${err.message}\nÖnceki veriler korundu.`, "error"); }
+    e.target.value = "";
+  };
+  $("basis").onchange = e => { state.basis = e.target.value; renderAll(); };
+  $("source").onchange = () => {
+    const g = $("source").value === "google";
+    $("gKey").hidden = !g;
+    setStatus(g ? "Google anahtarını girip “Canlı veri” düğmesine basın. Her yenileme birkaç API isteği kullanır." : "Open-Meteo seçildi. “Canlı veri” düğmesine basın.");
+  };
+  ["cmpA","cmpB","cmpMetric"].forEach(id => $(id).onchange = renderCompare);
+  $("keyForm").onsubmit = e => {
+    e.preventDefault();
+    if (!$("apiKey").value.trim()){ $("aiBox").hidden = false; $("aiBox").textContent = "Önce bir API anahtarı girin."; return; }
+    aiEnabled = true; aiShownFor = ""; runAI();
+  };
+  const stopAI = () => {
+    aiEnabled = false; clearTimeout(aiTimer);
+    if (aiAbort){ aiAbort.abort(); aiAbort = null; }
+    aiCache.clear(); aiShownFor = ""; $("aiBox").hidden = true;
+  };
+  $("apiKey").oninput = stopAI;
+  $("btnClearKey").onclick = () => { $("apiKey").value = ""; stopAI(); };
+  $("model").onchange = () => scheduleAI();
+
+  initMap();
+  renderThresholds();
+  loadLive();
+  /* Canlı modda 30 dakikada bir yenile */
+  setInterval(() => { if (state.mode === "live" && !document.hidden && $("source").value === "openmeteo") loadLive(); }, 30 * 60 * 1000);
+}
+init();
+</script>
+</body>
+</html>
